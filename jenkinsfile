@@ -14,7 +14,7 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com/Ugeshreddy-01/jenkins-sonarqube-project3.git'
+                git branch: 'main', url: 'https://github.com/Ugeshreddy-01/jenkins-sonarqube-project3'
             }
         }
 
