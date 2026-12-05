@@ -1,0 +1,144 @@
+pipeline {
+    agent any
+
+    tools {
+        jdk 'JDK21'
+        maven 'Maven3'
+    }
+
+    environment {
+        SONARQUBE_ENV = 'SonarQube-Server'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                git branch: 'main',
+                url: 'https://github.com/your-username/calculator-project.git'
+            }
+        }
+
+        stage('Clean & Compile') {
+            steps {
+                sh 'mvn clean compile'
+            }
+        }
+
+        stage('Unit Test') {
+            steps {
+                sh 'mvn test'
+            }
+
+            post {
+                always {
+                    junit 'target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv("${SONARQUBE_ENV}") {
+                    sh '''
+                    mvn sonar:sonar \
+                    -Dsonar.projectKey=calculator-project \
+                    -Dsonar.projectName=calculator-project
+                    '''
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Package') {
+            steps {
+                sh 'mvn clean package'
+            }
+        }
+
+        stage('Archive Artifact') {
+            steps {
+                archiveArtifacts artifacts: 'target/*.jar',
+                fingerprint: true
+            }
+        }
+
+        stage('Deploy') {
+            when {
+                branch 'main'
+            }
+
+            steps {
+                echo "Deploying Application..."
+                // sh './deploy.sh'
+            }
+        }
+    }
+
+    post {
+
+        success {
+            echo '✅ Build Successful'
+        }
+
+        failure {
+            echo '❌ Build Failed'
+        }
+
+        unstable {
+            echo '⚠ Quality Gate Failed'
+        }
+
+        always {
+            cleanWs()
+        }
+    }
+}
+
+------------------------------
+package com.pythonlife.calculator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.Test;
+
+public class CalculatorTest {
+
+    @Test
+    public void testAdd() {
+        assertEquals(15, App.add(10, 5));
+    }
+
+    @Test
+    public void testSubtract() {
+        assertEquals(5, App.subtract(10, 5));
+    }
+
+    @Test
+    public void testMultiply() {
+        assertEquals(50, App.multiply(10, 5));
+    }
+
+    @Test
+    public void testDivide() {
+        assertEquals(2.0, App.divide(10, 5));
+    }
+
+    @Test
+    public void testDivideByZero() {
+        ArithmeticException exception = assertThrows(
+                ArithmeticException.class,
+                () -> App.divide(10, 0)
+        );
+
+        assertEquals("Cannot divide by zero", exception.getMessage());
+    }
+}
